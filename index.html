@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ピンポイント検索 | 近くのトイレ・駐車場・フリーWi-Fi</title>
+<meta name="description" content="今すぐ使える近くのトイレ、駐車場、フリーWi-Fiスポットを現在地から近い順に探すアプリ">
+<meta name="theme-color" content="#0f172a">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:#0f172a;color:#f8fafc}
+  header{padding:20px 16px 8px;max-width:720px;margin:0 auto}
+  h1{font-size:26px;margin:0 0 4px}
+  .sub{color:#94a3b8;font-size:14px;margin:0}
+  main{max-width:720px;margin:0 auto;padding:12px 16px 40px}
+  .cats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:12px 0}
+  .cat{border:2px solid transparent;border-radius:18px;padding:18px 6px;font-size:16px;font-weight:700;cursor:pointer;color:#fff;line-height:1.35}
+  .cat small{display:block;font-size:11px;font-weight:500;opacity:.85;margin-top:2px}
+  .cat .icon{font-size:30px;display:block;margin-bottom:6px}
+  #cat-toilet{background:linear-gradient(145deg,#0284c7,#0369a1)}
+  #cat-parking{background:linear-gradient(145deg,#d97706,#b45309)}
+  #cat-wifi{background:linear-gradient(145deg,#059669,#047857)}
+  .cat.active{border-color:#fff;box-shadow:0 0 0 3px rgba(255,255,255,.25)}
+  .panel{background:#1e293b;border-radius:18px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  input[type=text]{flex:1;min-width:160px;padding:12px;border-radius:12px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:16px}
+  select{padding:12px;border-radius:12px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:15px}
+  button.act{padding:12px 16px;border-radius:12px;border:none;background:#38bdf8;color:#082f49;font-weight:700;font-size:15px;cursor:pointer}
+  button.ghost{background:#334155;color:#e2e8f0}
+  .filters label{display:inline-flex;gap:6px;align-items:center;background:#0f172a;border:1px solid #334155;border-radius:999px;padding:8px 12px;font-size:14px;cursor:pointer}
+  #status{color:#cbd5e1;font-size:14px;min-height:20px;margin:10px 2px}
+  .card{background:#1e293b;border-radius:18px;padding:16px;margin:10px 0}
+  .card h3{margin:0 0 6px;font-size:18px}
+  .meta{color:#94a3b8;font-size:14px;line-height:1.6}
+  .badges{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .badge{font-size:12px;padding:4px 9px;border-radius:999px;background:#334155;color:#e2e8f0}
+  .badge.good{background:#065f46;color:#a7f3d0}
+  .badge.warn{background:#713f12;color:#fde68a}
+  .dist{font-size:22px;font-weight:800;color:#38bdf8}
+  .card .row{margin-top:10px}
+  a.go{display:inline-block;padding:11px 18px;border-radius:12px;background:#38bdf8;color:#082f49;font-weight:700;text-decoration:none}
+  button.fav{padding:11px 14px;border-radius:12px;border:1px solid #475569;background:transparent;color:#fbbf24;font-size:15px;cursor:pointer}
+  footer{max-width:720px;margin:0 auto;padding:0 16px 32px;color:#64748b;font-size:12px;line-height:1.7}
+  .empty{text-align:center;color:#94a3b8;padding:28px 10px}
+</style>
+</head>
+<body>
+<header>
+  <h1>📍 ピンポイント検索</h1>
+  <p class="sub">困ったときに、近くの「今すぐ使える場所」を1タップで。</p>
+</header>
+<main>
+  <div class="cats">
+    <button class="cat" id="cat-toilet" data-cat="toilet"><span class="icon">🚻</span>トイレ<small>今すぐ使える近く</small></button>
+    <button class="cat" id="cat-parking" data-cat="parking"><span class="icon">🅿️</span>駐車場<small>近くの空き候補</small></button>
+    <button class="cat" id="cat-wifi" data-cat="wifi"><span class="icon">📶</span>フリーWi-Fi<small>つながるスポット</small></button>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <button class="act" id="locate">📍 現在地を使う</button>
+      <input type="text" id="place" placeholder="駅名・地名で探す（例：東京駅）">
+      <button class="act ghost" id="searchPlace">検索</button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <label style="font-size:14px;color:#94a3b8">範囲
+        <select id="radius">
+          <option value="500">500m</option>
+          <option value="1000" selected>1km</option>
+          <option value="2000">2km</option>
+          <option value="3000">3km</option>
+        </select>
+      </label>
+      <span class="filters row">
+        <label><input type="checkbox" id="f-free"> 無料だけ</label>
+        <label><input type="checkbox" id="f-wheel"> 車椅子対応</label>
+        <label><input type="checkbox" id="f-24"> 24時間</label>
+        <label><input type="checkbox" id="f-fav"> ★お気に入り</label>
+      </span>
+    </div>
+  </div>
+
+  <p id="status">上のボタンを押すと、現在地の近くを探します。</p>
+  <div id="results"></div>
+</main>
+<footer>
+  データ：OpenStreetMap（Overpass / Nominatim）。場所の情報は地図データに基づくため、実際の営業・利用可否と異なる場合があります。
+  駐車場の空き状況はリアルタイム情報が取れない場所が多いため「空き：不明」と表示します。
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let center = null;        // {lat, lon, label}
+let category = null;
+let spots = [];
+const favs = new Set(JSON.parse(localStorage.getItem('pinpoint-favs') || '[]'));
+
+const CAT = {
+  toilet:  { label:'トイレ',       query:r=>`nwr["amenity"="toilets"](around:${r},LAT,LON);` },
+  parking: { label:'駐車場',       query:r=>`nwr["amenity"="parking"](around:${r},LAT,LON);` },
+  wifi:    { label:'フリーWi-Fi',  query:r=>`nwr["internet_access"~"wlan|yes"](around:${r},LAT,LON);nwr["wifi"="yes"](around:${r},LAT,LON);` },
+};
+
+function setStatus(t){ $('status').textContent = t; }
+
+function haversine(a,b){
+  const R=6371000, rad=x=>x*Math.PI/180;
+  const dLat=rad(b.lat-a.lat), dLon=rad(b.lon-a.lon);
+  const h=Math.sin(dLat/2)**2 + Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.sqrt(h));
+}
+function bearing(a,b){
+  const rad=x=>x*Math.PI/180, deg=x=>x*180/Math.PI;
+  const y=Math.sin(rad(b.lon-a.lon))*Math.cos(rad(b.lat));
+  const x=Math.cos(rad(a.lat))*Math.sin(rad(b.lat))-Math.sin(rad(a.lat))*Math.cos(rad(b.lat))*Math.cos(rad(b.lon-a.lon));
+  const dirs=['北','北東','東','南東','南','南西','西','北西'];
+  return dirs[Math.round(((deg(Math.atan2(y,x))+360)%360)/45)%8];
+}
+function fmtDist(m){ return m<1000 ? Math.round(m)+'m' : (m/1000).toFixed(1)+'km'; }
+
+async function locate(){
+  setStatus('現在地を取得しています…');
+  return new Promise((resolve,reject)=>{
+    if(!navigator.geolocation){ reject(new Error('このブラウザでは現在地が使えません')); return; }
+    navigator.geolocation.getCurrentPosition(
+      p=>{ center={lat:p.coords.latitude, lon:p.coords.longitude, label:'現在地'}; resolve(center); },
+      ()=>reject(new Error('現在地が取得できませんでした。駅名・地名で検索してください。')),
+      {enableHighAccuracy:true, timeout:10000}
+    );
+  });
+}
+
+async function searchPlace(){
+  const q=$('place').value.trim();
+  if(!q) return;
+  setStatus(`「${q}」を探しています…`);
+  const res=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ja&q='+encodeURIComponent(q));
+  const data=await res.json();
+  if(!data.length){ setStatus(`「${q}」が見つかりませんでした。`); return; }
+  center={lat:parseFloat(data[0].lat), lon:parseFloat(data[0].lon), label:q};
+  if(category) runSearch(); else setStatus(`中心を「${q}」にしました。上のボタンを押してください。`);
+}
+
+async function runSearch(){
+  if(!category) return;
+  try{
+    if(!center) await locate();
+  }catch(e){ setStatus(e.message); return; }
+  const r=$('radius').value;
+  setStatus(`${center.label}の近く（${fmtDist(+r)}以内）で${CAT[category].label}を探しています…`);
+  $('results').innerHTML='';
+  const q=`[out:json][timeout:25];(${CAT[category].query(r).replaceAll('LAT',center.lat).replaceAll('LON',center.lon)});out center tags 60;`;
+  try{
+    const endpoints=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'];
+    let data=null;
+    for(const ep of endpoints){
+      try{
+        const res=await fetch(ep,{method:'POST',body:'data='+encodeURIComponent(q)});
+        if(res.ok){ data=await res.json(); break; }
+      }catch(_){ /* 次のサーバーへ */ }
+    }
+    if(!data) throw new Error('検索サーバーが混み合っています。少し待って再試行してください。');
+    const seen=new Set();
+    spots=(data.elements||[]).map(el=>{
+      const lat=el.lat ?? el.center?.lat, lon=el.lon ?? el.center?.lon;
+      if(lat==null) return null;
+      const t=el.tags||{};
+      const id=el.type+'/'+el.id;
+      if(seen.has(id)) return null; seen.add(id);
+      return {id,lat,lon,tags:t,
+        name:t.name || t['name:ja'] || defaultName(t),
+        dist:haversine(center,{lat,lon})};
+    }).filter(Boolean).sort((a,b)=>a.dist-b.dist);
+    render();
+  }catch(e){ setStatus(e.message||'検索に失敗しました。'); }
+}
+
+function defaultName(t){
+  if(category==='toilet') return '公衆トイレ';
+  if(category==='parking') return t.parking==='multi-storey'?'立体駐車場':'駐車場';
+  return t.amenity==='cafe'?'カフェ（Wi-Fiあり）':'Wi-Fiスポット';
+}
+
+function badges(s){
+  const t=s.tags, out=[];
+  if(t.fee==='no') out.push(['無料','good']);
+  else if(t.fee==='yes') out.push(['有料','warn']);
+  if(t.wheelchair==='yes') out.push(['車椅子対応','good']);
+  if(t.opening_hours==='24/7') out.push(['24時間','good']);
+  else if(t.opening_hours) out.push(['営業時間 '+t.opening_hours,'']);
+  if(category==='parking'){
+    out.push(['空き：不明','warn']);
+    if(t.capacity) out.push(['収容 '+t.capacity+'台','']);
+    if(t.access==='private') out.push(['関係者専用かも','warn']);
+  }
+  if(category==='wifi'){
+    if(t['internet_access:fee']==='no'||t.fee==='no') out.push(['Wi-Fi無料','good']);
+    if(t['internet_access:ssid']) out.push(['SSID: '+t['internet_access:ssid'],'']);
+  }
+  if(category==='toilet' && t.changing_table==='yes') out.push(['おむつ替え台','good']);
+  return out;
+}
+
+function passFilters(s){
+  const t=s.tags;
+  if($('f-free').checked && t.fee!=='no' && t['internet_access:fee']!=='no') return false;
+  if($('f-wheel').checked && t.wheelchair!=='yes') return false;
+  if($('f-24').checked && t.opening_hours!=='24/7') return false;
+  if($('f-fav').checked && !favs.has(s.id)) return false;
+  return true;
+}
+
+function render(){
+  const list=spots.filter(passFilters);
+  if(!spots.length){
+    setStatus('この範囲では見つかりませんでした。範囲を広げてみてください。');
+    $('results').innerHTML='<div class="empty">見つかりませんでした</div>'; return;
+  }
+  setStatus(`${center.label}の近くで ${list.length} 件（近い順）`);
+  $('results').innerHTML=list.map(s=>{
+    const walk=Math.max(1,Math.round(s.dist/80));
+    const dir=bearing(center,s);
+    const go=`https://www.google.com/maps/dir/?api=1&destination=${s.lat},${s.lon}&travelmode=walking`;
+    const fav=favs.has(s.id);
+    return `<div class="card">
+      <h3>${escapeHtml(s.name)}</h3>
+      <div><span class="dist">${fmtDist(s.dist)}</span> <span class="meta">${dir}方向 ・ 徒歩約${walk}分</span></div>
+      <div class="badges">${badges(s).map(([b,c])=>`<span class="badge ${c}">${escapeHtml(b)}</span>`).join('')}</div>
+      <div class="row">
+        <a class="go" href="${go}" target="_blank" rel="noopener">ここへ行く →</a>
+        <button class="fav" data-fav="${s.id}">${fav?'★ 保存済み':'☆ お気に入り'}</button>
+      </div>
+    </div>`;
+  }).join('') || '<div class="empty">フィルターに合う場所がありません</div>';
+  document.querySelectorAll('[data-fav]').forEach(btn=>{
+    btn.onclick=()=>{
+      const id=btn.dataset.fav;
+      favs.has(id)?favs.delete(id):favs.add(id);
+      localStorage.setItem('pinpoint-favs',JSON.stringify([...favs]));
+      render();
+    };
+  });
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+document.querySelectorAll('.cat').forEach(btn=>{
+  btn.onclick=()=>{
+    category=btn.dataset.cat;
+    document.querySelectorAll('.cat').forEach(b=>b.classList.toggle('active',b===btn));
+    runSearch();
+  };
+});
+$('locate').onclick=async()=>{ center=null; try{ await locate(); setStatus('現在地を取得しました。'); if(category) runSearch(); }catch(e){ setStatus(e.message); } };
+$('searchPlace').onclick=searchPlace;
+$('place').addEventListener('keydown',e=>{ if(e.key==='Enter') searchPlace(); });
+$('radius').onchange=()=>{ if(category&&center) runSearch(); };
+['f-free','f-wheel','f-24','f-fav'].forEach(id=>$(id).onchange=render);
+</script>
+</body>
+</html>
